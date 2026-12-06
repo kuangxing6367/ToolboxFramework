@@ -18,7 +18,7 @@ HBRUSH  g_brushSidebar = nullptr;
 HBRUSH  g_brushHover   = nullptr;
 HBRUSH  g_brushSelected= nullptr;
 
-// Dark theme, from winui3-web src/tokens.css (generated from generic.xaml).
+// Dark theme palette, composited onto the solid base colour.
 COLORREF g_colorBg         = RGB(32, 32, 32);   // #202020
 COLORREF g_colorPanel      = RGB(32, 32, 32);
 COLORREF g_colorTitle      = RGB(32, 32, 32);
@@ -35,6 +35,49 @@ COLORREF g_colorSubtle     = RGB(39, 39, 39);    // #272727
 COLORREF g_colorInput      = RGB(30, 30, 30);    // #1E1E1E
 COLORREF g_colorCritical   = RGB(196, 43, 28);   // #C42B1C
 COLORREF g_colorOnAccent   = RGB(0, 0, 0);
+
+static bool g_darkTheme = true;
+
+void SetTheme(bool dark) {
+    g_darkTheme = dark;
+    if (dark) {
+        g_colorBg         = RGB(32, 32, 32);
+        g_colorPanel      = RGB(32, 32, 32);
+        g_colorTitle      = RGB(32, 32, 32);
+        g_colorBorder     = RGB(48, 48, 48);
+        g_colorText       = RGB(255, 255, 255);
+        g_colorMuted      = RGB(204, 204, 204);
+        g_colorAccent     = RGB(76, 194, 255);
+        g_colorAccentDark = RGB(48, 148, 205);
+        g_colorHover      = RGB(50, 50, 50);
+        g_colorCard       = RGB(43, 43, 43);
+        g_colorCardStroke = RGB(48, 48, 48);
+        g_colorControl    = RGB(45, 45, 45);
+        g_colorSubtle     = RGB(39, 39, 39);
+        g_colorInput      = RGB(30, 30, 30);
+        g_colorCritical   = RGB(196, 43, 28);
+        g_colorOnAccent   = RGB(0, 0, 0);
+    } else {
+        g_colorBg         = RGB(243, 243, 243);
+        g_colorPanel      = RGB(249, 249, 249);
+        g_colorTitle      = RGB(243, 243, 243);
+        g_colorBorder     = RGB(225, 225, 225);
+        g_colorText       = RGB(27, 27, 27);
+        g_colorMuted      = RGB(100, 100, 100);
+        g_colorAccent     = RGB(0, 120, 212);
+        g_colorAccentDark = RGB(0, 99, 177);
+        g_colorHover      = RGB(232, 232, 232);
+        g_colorCard       = RGB(255, 255, 255);
+        g_colorCardStroke = RGB(230, 230, 230);
+        g_colorControl    = RGB(255, 255, 255);
+        g_colorSubtle     = RGB(246, 246, 246);
+        g_colorInput      = RGB(255, 255, 255);
+        g_colorCritical   = RGB(196, 43, 28);
+        g_colorOnAccent   = RGB(255, 255, 255);
+    }
+}
+
+bool IsDarkTheme() { return g_darkTheme; }
 
 // ---------------------------------------------------------------------------
 // Application
@@ -416,7 +459,7 @@ LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 // ---------------------------------------------------------------------------
 // Theme
 // ---------------------------------------------------------------------------
-// WinUI type ramp values are CSS pixels at 96 DPI, not points.
+// Type ramp values are pixels at 96 DPI, not points.
 static HFONT MakeFontPx(int px, int weight, const wchar_t* face) {
     HDC dc = GetDC(nullptr);
     int height = -MulDiv(px, GetDeviceCaps(dc, LOGPIXELSY), 96);

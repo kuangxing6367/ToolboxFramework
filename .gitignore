@@ -15,3 +15,4 @@ res/font/NotoSansSC-Variable.ttf
 *.tmp
 .DS_Store
 Thumbs.db
+tests/screenshots/

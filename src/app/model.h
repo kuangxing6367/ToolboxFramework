@@ -14,6 +14,7 @@ struct ToolItem {
     std::wstring workdir;
     std::wstring icon;
     int iconIndex = 0;
+    std::wstring category;   // owning category, shown on global-search cards
 };
 
 struct CategoryItem {
@@ -43,6 +44,14 @@ bool ScanTools(const std::wstring& root, std::vector<CategoryItem>& out);
 std::wstring AppDir();
 std::wstring ReadSetting(const std::wstring& key, const std::wstring& fallback);
 void         WriteSetting(const std::wstring& key, const std::wstring& value);
+
+// Favorites are stored as pipe-separated paths in config.ini.
+std::vector<std::wstring> ReadFavorites();
+bool IsFavorite(const std::vector<std::wstring>& list, const std::wstring& path);
+void SaveFavorites(const std::vector<std::wstring>& list);
+
+// Uppercase file-type badge for a tool path (EXE / CMD / BAT / ...).
+std::wstring ToolTypeBadge(const std::wstring& path);
 
 bool LaunchTool(const ToolItem& item);
 bool OpenFolder(const std::wstring& path);

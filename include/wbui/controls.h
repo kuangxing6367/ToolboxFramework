@@ -1,5 +1,5 @@
 // Custom-drawn reusable controls built on wbui::Window.
-// Visual language follows the WinUI 3 Gallery component samples.
+// All visuals are painted directly with GDI, with no system theme dependency.
 #ifndef WBUI_CONTROLS_H
 #define WBUI_CONTROLS_H
 
@@ -8,7 +8,7 @@
 namespace wbui {
 
 // ---------------------------------------------------------------------------
-// Button - WinUI button (4px corner radius, control fill states)
+// Button - 4px corner radius, animated control fill states
 // ---------------------------------------------------------------------------
 class Button : public Window {
 public:
@@ -48,7 +48,7 @@ public:
 
     std::vector<Item> Items;
     int Selected = -1;
-    int ItemHeight = 40;   // WinUI NavigationViewItem height
+    int ItemHeight = 40;   // navigation item height
     std::function<void(int)> OnSelectionChanged;
 
     void SetItems(const std::vector<Item>& items);
@@ -71,7 +71,7 @@ private:
 };
 
 // ---------------------------------------------------------------------------
-// ToolGrid - GridView of WinUI sample-style cards (300x96)
+// ToolGrid - grid of 300x96 tool cards
 // ---------------------------------------------------------------------------
 class ToolGrid : public Window {
 public:
@@ -84,12 +84,16 @@ public:
         std::wstring workdir;
         std::wstring icon;
         int iconIndex = 0;
+        std::wstring category;   // shown as a tag on global-search cards
+        std::wstring badge;      // file-type badge, e.g. EXE
+        bool favorite = false;
     };
 
     std::vector<Item> Items;
     int Selected = -1;
     std::function<void(int)> OnActivate;
     std::function<void(int, int, int)> OnContext;
+    std::function<void(int)> OnToggleFavorite;
 
     void SetItems(const std::vector<Item>& items);
     void ResetScroll();
@@ -111,6 +115,7 @@ private:
     int  Cols() const;
     int  MaxScroll() const;
     int  HitTest(int x, int y) const;
+    bool StarHit(int x, int y, int* indexOut) const;
     void DrawScrollbar(Painter& p, int width, int height) const;
 
     int  hover_;

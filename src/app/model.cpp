@@ -2,6 +2,7 @@
 #include <shellapi.h>
 #include <algorithm>
 #include <cstdlib>
+#include <cwctype>
 
 // ---------------------------------------------------------------------------
 // IniFile
@@ -242,6 +243,9 @@ bool ScanTools(const std::wstring& root, std::vector<CategoryItem>& out) {
                   [](const ToolItem& a, const ToolItem& b) {
                       return wbui::LowerCopy(a.name) < wbui::LowerCopy(b.name);
                   });
+        for (size_t i = 0; i < category.tools.size(); ++i) {
+            category.tools[i].category = category.name;
+        }
         out.push_back(category);
     } while (FindNextFileW(h, &fd));
     FindClose(h);
@@ -276,6 +280,62 @@ std::wstring ReadSetting(const std::wstring& key, const std::wstring& fallback) 
 void WriteSetting(const std::wstring& key, const std::wstring& value) {
     WritePrivateProfileStringW(L"General", key.c_str(), value.c_str(),
                                ConfigPath().c_str());
+}
+
+// ---------------------------------------------------------------------------
+// Favorites
+// ---------------------------------------------------------------------------
+std::vector<std::wstring> ReadFavorites() {
+    std::wstring raw = ReadSetting(L"Favorites", L"");
+    std::vector<std::wstring> result;
+    std::vector<std::wstring> parts = Split(raw, L'|');
+    for (size_t i = 0; i < parts.size(); ++i) {
+        if (!parts[i].empty()) result.push_back(parts[i]);
+    }
+    return result;
+}
+
+bool IsFavorite(const std::vector<std::wstring>& list, const std::wstring& path) {
+    std::wstring key = wbui::LowerCopy(path);
+    for (size_t i = 0; i < list.size(); ++i) {
+        if (wbui::LowerCopy(list[i]) == key) return true;
+    }
+    return false;
+}
+
+void SaveFavorites(const std::vector<std::wstring>& list) {
+    std::wstring raw;
+    for (size_t i = 0; i < list.size(); ++i) {
+        if (i) raw += L'|';
+        raw += list[i];
+    }
+    WriteSetting(L"Favorites", raw);
+}
+
+std::wstring ToolTypeBadge(const std::wstring& path) {
+    size_t dot = path.find_last_of(L'.');
+    if (dot == std::wstring::npos) return L"FILE";
+    std::wstring ext = wbui::LowerCopy(path.substr(dot + 1));
+    if (ext == L"exe") return L"EXE";
+    if (ext == L"cmd") return L"CMD";
+    if (ext == L"bat") return L"BAT";
+    if (ext == L"lnk") return L"LNK";
+    if (ext == L"ps1") return L"PS1";
+    if (ext == L"vbs") return L"VBS";
+    if (ext == L"msi") return L"MSI";
+    if (ext == L"msc") return L"MSC";
+    if (ext == L"reg") return L"REG";
+    if (ext == L"url") return L"URL";
+    if (ext == L"jar") return L"JAR";
+    if (ext == L"com") return L"COM";
+    if (ext == L"scr") return L"SCR";
+    if (ext == L"app") return L"APP";
+    if (ext == L"pif") return L"PIF";
+    std::wstring upper = ext;
+    for (size_t i = 0; i < upper.size(); ++i) {
+        upper[i] = static_cast<wchar_t>(:: towupper(upper[i]));
+    }
+    return upper.empty() ? L"FILE" : upper;
 }
 
 bool LaunchTool(const ToolItem& item) {

@@ -24,9 +24,8 @@ const COLORREF NO_BORDER = 0xFFFFFFFFu;
 // ---------------------------------------------------------------------------
 // Animation - driven by a 16ms WM_TIMER, no Vista+ composition APIs
 // ---------------------------------------------------------------------------
-// Timings and easing follow the WinUI 3 motion tokens extracted from the
-// framework's XAML/C++ in winui3-web: 83ms button fill, 200ms pane, 600ms
-// selection indicator, 400ms page entrance.
+// Animation timings used throughout the framework: 83ms button fill,
+// 600ms selection indicator, 400ms page entrance. Driven by a 16ms timer.
 class Transition {
 public:
     Transition() : value_(0), from_(0), to_(0), start_(0), duration_(0) {}
@@ -51,8 +50,7 @@ public:
             return true;
         }
         double t = static_cast<double>(elapsed) / duration_;
-        // ease-out cubic: fast start, soft landing — close to WinUI's
-        // (0.1, 0.9, 0.2, 1) selection-indicator curve.
+        // Ease-out cubic: fast start, soft landing.
         double eased = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t);
         value_ = from_ + static_cast<int>((to_ - from_) * eased);
         return true;
@@ -191,7 +189,7 @@ private:
 // ---------------------------------------------------------------------------
 // Shared theme resources (initialized by InitTheme)
 // ---------------------------------------------------------------------------
-// WinUI 3 type ramp, at 96 DPI (from generic.xaml):
+// Type ramp at 96 DPI:
 // caption 12/16, body 14/20, subtitle 20/28, title 28/36.
 extern HFONT   g_fontUI;      // body 14
 extern HFONT   g_fontSmall;   // caption 12
@@ -208,8 +206,13 @@ void InitEmbeddedFonts();
 
 void InitTheme();
 
-// WinUI 3 dark palette. Values are the token colours composited onto the
-// solid base #202020 (the XP-safe fallback when Mica is unavailable).
+// Switch between the dark and light palette sets. The palette lives in the
+// framework, so applications only need to redraw their windows afterwards.
+void SetTheme(bool dark);
+bool IsDarkTheme();
+
+// Dark palette. Values are composited onto the solid base #202020, which is
+// the XP-safe fallback when a composition backdrop is unavailable.
 extern COLORREF g_colorBg;          // SolidBackgroundFillColorBase, #202020
 extern COLORREF g_colorPanel;       // navigation pane, same base
 extern COLORREF g_colorTitle;       // title bar base

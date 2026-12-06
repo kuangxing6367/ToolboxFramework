@@ -9,12 +9,44 @@ static bool PointInRect(int x, int y, const RECT& r) {
     return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
 }
 
-// A folder glyph drawn with lines; Segoe Fluent Icons are not on XP.
+// A folder glyph drawn with lines; icon fonts are not available on XP.
 static void DrawFolderIcon(const Painter& p, int x, int y) {
     p.Fill(RECT{ x, y + 2, x + 7, y + 5 }, RGB(180, 192, 206));
     p.Fill(RECT{ x + 1, y + 5, x + 15, y + 13 }, RGB(206, 216, 228));
     p.Line(x + 1, y + 13, x + 15, y + 13, RGB(170, 182, 196));
     p.Line(x + 15, y + 5, x + 15, y + 13, RGB(170, 182, 196));
+}
+
+// Five-point star drawn as a polygon; filled or outline. Kept independent of
+// font glyph coverage so the embedded subset does not need extra characters.
+static void DrawStar(const Painter& p, int cx, int cy, int r,
+                     COLORREF color, bool filled) {
+    POINT pts[5];
+    for (int i = 0; i < 5; ++i) {
+        double ang = -3.141592653589793 / 2 + i * 2 * 3.141592653589793 / 5;
+        pts[i].x = cx + static_cast<LONG>(r * std::cos(ang));
+        pts[i].y = cy + static_cast<LONG>(r * std::sin(ang));
+    }
+    HDC dc = p.DC();
+    HBRUSH brush = CreateSolidBrush(color);
+    HBRUSH oldBrush = static_cast<HBRUSH>(SelectObject(dc, brush));
+    HPEN pen = CreatePen(PS_SOLID, 1, color);
+    HPEN oldPen = static_cast<HPEN>(SelectObject(dc, pen));
+    POINT order[5] = { pts[0], pts[2], pts[4], pts[1], pts[3] };
+    if (filled) {
+        // A pentagram reads as a filled star at this size.
+        Polygon(dc, order, 5);
+    } else {
+        // Close the loop explicitly; do not rely on the DC's current position,
+        // which belongs to whatever the painter drew last.
+        Polyline(dc, order, 5);
+        POINT closing[2] = { order[4], order[0] };
+        Polyline(dc, closing, 2);
+    }
+    SelectObject(dc, oldPen);
+    SelectObject(dc, oldBrush);
+    DeleteObject(pen);
+    DeleteObject(brush);
 }
 
 // ---------------------------------------------------------------------------
@@ -104,7 +136,7 @@ void CategoryList::Select(int index) {
     if (Selected == index) return;
     Selected = index;
     if (index >= 0) {
-        // 600ms slide between rows, per NavigationView.cpp.
+        // 600ms slide between rows.
         indicator_.AnimateTo(index * ItemHeight + 6, 600);
         if (hwnd_) SetTimer(hwnd_, 1, 16, nullptr);
     }
@@ -196,7 +228,7 @@ void CategoryList::OnTimer(UINT_PTR id) {
 }
 
 // ---------------------------------------------------------------------------
-// ToolGrid - WinUI sample cards
+// ToolGrid - tool cards
 // ---------------------------------------------------------------------------
 ToolGrid::ToolGrid()
     : hover_(-1), scroll_(0), cellW_(312), cellH_(108),
@@ -245,16 +277,30 @@ int ToolGrid::HitTest(int x, int y) const {
     return index < static_cast<int>(Items.size()) ? index : -1;
 }
 
+bool ToolGrid::StarHit(int x, int y, int* indexOut) const {
+    int index = HitTest(x, y);
+    if (index < 0) return false;
+    int localX = x - 36;
+    int localY = y - 36 + scroll_;
+    int insideX = localX % cellW_;
+    int insideY = localY % cellH_;
+    // Star occupies the top-right 28x28 of the 300x96 card.
+    bool hit = insideX >= 300 - 34 && insideX < 300 - 6 &&
+               insideY >= 6 && insideY < 34;
+    if (hit && indexOut) *indexOut = index;
+    return hit;
+}
+
 void ToolGrid::DrawScrollbar(Painter& p, int width, int height) const {
     int maxScroll = MaxScroll();
     if (maxScroll <= 0) return;
     RECT track = { width - 6, 4, width - 2, height - 4 };
-    p.Fill(track, RGB(38, 38, 38));
+    p.Fill(track, g_colorSubtle);
     int thumbH = std::max(28, (height - 8) * (height - 8) / (maxScroll + height - 8));
     int range = (height - 8) - thumbH;
     int thumbY = 4 + static_cast<int>(static_cast<double>(scroll_) / maxScroll * range);
     RECT thumb = { width - 5, thumbY, width - 3, thumbY + thumbH };
-    p.Rounded(thumb, 2, RGB(117, 117, 117), NO_BORDER);
+    p.Rounded(thumb, 2, g_colorMuted, NO_BORDER);
 }
 
 void ToolGrid::OnPaint(Painter& p) {
@@ -284,19 +330,51 @@ void ToolGrid::OnPaint(Painter& p) {
         HICON icon = IconCache::Get(iconPath, Items[i].iconIndex);
         p.Icon(icon, card.left + 8, card.top + 12, 32);
 
-        RECT nameRect = { card.left + 56, card.top + 14, card.right - 12, card.top + 38 };
+        // Name, leaving room for the type badge and the favourite star.
+        RECT nameRect = { card.left + 52, card.top + 12, card.right - 40, card.top + 34 };
         p.Text(nameRect, Items[i].name.c_str(), g_fontIcon, g_colorText,
                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 
+        // File-type badge (EXE / CMD / LNK ...), tucked under the name.
+        if (!Items[i].badge.empty()) {
+            int badgeW = 8 + 6 * static_cast<int>(Items[i].badge.size());
+            RECT badge = { card.left + 52, card.top + 36,
+                           card.left + 52 + badgeW, card.top + 54 };
+            p.Rounded(badge, 3, g_colorSubtle, g_colorBorder);
+            RECT badgeText = badge;
+            p.Text(badgeText, Items[i].badge.c_str(), g_fontSmall, g_colorMuted,
+                   DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        }
+
+        // Description, two lines max.
         if (!Items[i].desc.empty()) {
-            RECT descRect = { card.left + 56, card.top + 38, card.right - 12, card.top + 58 };
+            RECT descRect = { card.left + 12, card.top + 58, card.right - 12, card.top + 76 };
             p.Text(descRect, Items[i].desc.c_str(), g_fontSmall, g_colorMuted,
                    DT_LEFT | DT_TOP | DT_SINGLELINE | DT_END_ELLIPSIS);
         }
-        RECT pathRect = { card.left + 56, card.top + 62, card.right - 12, card.top + 82 };
-        p.Text(pathRect, wbui::FileName(Items[i].path).c_str(), g_fontSmall,
-               RGB(128, 128, 128),
-               DT_LEFT | DT_TOP | DT_SINGLELINE | DT_END_ELLIPSIS);
+
+        // Source-category tag (global search) or the file name.
+        std::wstring foot = Items[i].category.empty()
+                          ? wbui::FileName(Items[i].path)
+                          : Items[i].category;
+        RECT footRect = { card.left + 12, card.top + 76, card.right - 64, card.top + 92 };
+        p.Text(footRect, foot.c_str(), g_fontSmall, RGB(128, 128, 128),
+               DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+
+        // "Open" affordance on the lower right; fills brighter on hover.
+        RECT openRect = { card.right - 58, card.top + 70, card.right - 10, card.top + 90 };
+        COLORREF openFill = hovered ? Blend(g_colorControl, g_colorAccent, 70)
+                                    : g_colorControl;
+        p.Rounded(openRect, 4, openFill, g_colorBorder);
+        p.Text(openRect, L"打开", g_fontSmall,
+               hovered ? g_colorText : g_colorMuted,
+               DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+
+        // Favourite star, top-right. Drawn with lines so it never depends
+        // on a glyph being present in the embedded font subset.
+        DrawStar(p, card.right - 21, card.top + 19, 8,
+                 Items[i].favorite ? RGB(255, 200, 64) : g_colorMuted,
+                 Items[i].favorite);
     }
     DrawScrollbar(p, r.right, r.bottom);
 }
@@ -319,6 +397,11 @@ void ToolGrid::OnLButtonDown(int x, int y) {
             scroll_ = std::max(0, std::min(scroll_, maxScroll));
         }
         Invalidate();
+        return;
+    }
+    int starIndex = -1;
+    if (StarHit(x, y, &starIndex)) {
+        if (OnToggleFavorite) OnToggleFavorite(starIndex);
         return;
     }
     int hit = HitTest(x, y);

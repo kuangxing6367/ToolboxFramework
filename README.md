@@ -2,25 +2,29 @@
 
 一个基于纯 Win32 SDK + GDI 的底层 GUI 框架，附带一个图吧工具箱式的桌面启动器。
 每个子目录即一个分类，目录里的可执行文件即工具，启动器负责展示并启动它们。
-界面视觉与动效按 WinUI 3 的 Gallery 组件规范实现，但底层不依赖 WinUI / Windows App SDK。
+界面、控件、动画与字体全部自绘自包含，底层不依赖任何第三方 UI 框架或运行时。
 
 ## 界面预览
 
-主界面：左侧 NavigationView 分类栏，右侧卡片网格。
+主界面：左侧分类导航，右侧卡片网格；支持亮暗双主题。
 
 ![主界面](docs/screenshots/01-main.png)
 
-切换分类：
+亮色主题：
 
-![切换分类](docs/screenshots/02-category.png)
+![亮色主题](docs/screenshots/02-light.png)
 
-搜索实时过滤：
+全部分类实时搜索，卡片显示来源分类：
 
 ![搜索过滤](docs/screenshots/03-search.png)
 
 右键菜单：
 
 ![右键菜单](docs/screenshots/04-context-menu.png)
+
+收藏星标：
+
+![收藏](docs/screenshots/05-favorite.png)
 
 ## 特性
 
@@ -30,14 +34,19 @@
 - **字体内嵌**：Noto Sans SC（SIL OFL）裁剪后作为 RCDATA 资源打包进 EXE，启动时用
   `AddFontMemResourceEx` 进程私有加载。不依赖系统字体、字体链接或 ClearType 设置；
   创建字体时用 `ANTIALIASED_QUALITY` 强制抗锯齿。许可文本在 `res/font/OFL.txt`。
-- **WinUI 3 视觉**：48px 标题栏、320px NavigationView 侧栏、36px 页面内边距、300x96 卡片、
-  8px 卡片圆角、InfoBar 空状态，配色来自 WinUI 3 dark token（#202020 / #4CC2FF / #2B2B2B 等）。
+- **亮暗双主题**：标题栏一键切换，配色常量集中在框架层；主题写入 `config.ini`，下次启动沿用。
+- **布局**：48px 标题栏、320px 分类栏、36px 页面内边距、300x96 卡片、8px 卡片圆角、
+  InfoBar 空状态。配色为内建的深/浅两套常量。
+- **卡片信息**：工具图标、名称、文件类型徽章（EXE / CMD / LNK 等）、两行说明、
+  所属分类标签、收藏星标与"打开"按钮。星标以 GDI 直线绘制，不占用字体字形。
+- **全局搜索**：输入即跨所有分类检索名称、说明与分类名；结果页集中展示，卡片标注来源分类。
+- **收藏**：点击卡片右上角星标收藏，路径写入 `config.ini`，重启后保留。
 - **动效**：由 16ms `WM_TIMER` 驱动，不依赖 DWM 或 Vista+ 合成 API。
   - 标题栏按钮填充 83ms
-  - NavigationView 选中指示条滑动 600ms
+  - 分类选中指示条滑动 600ms
   - 卡片 hover 填充 83ms
   - 页面进入 24px 位移 400ms
-- 左侧分类列表、右侧卡片网格、搜索过滤、F5 重新扫描、右键菜单（启动 / 定位文件 / 详情）。
+- 左侧分类列表、右侧卡片网格、F5 重新扫描、右键菜单（启动 / 定位文件 / 详情）。
 - 工具图标自动从可执行文件提取并缓存。
 - 启动方式采用 `ShellExecuteExW`，支持 exe/com/bat/cmd/msi/lnk/url/jar/vbs/ps1/reg/msc 等。
 
@@ -48,9 +57,10 @@ ToolboxFramework/
 ├── include/wbui/          框架头文件（core.h / controls.h / iconcache.h）
 ├── src/framework/         框架实现（core.cpp / controls.cpp / iconcache.cpp）
 ├── src/app/               应用实现（扫描、配置、启动、主窗口、入口）
-├── tests/scanner_test.cpp 扫描器冒烟测试
+├── tests/                 扫描器冒烟测试与 UI 点击验证脚本
 ├── res/                   图标、manifest、资源脚本、内嵌字体与 OFL 许可
 ├── tools/                 示例工具目录（每个子目录 = 一个分类）
+├── docs/screenshots/      界面截图
 ├── bin/                   构建产物
 ├── Makefile
 └── build.bat
@@ -87,6 +97,9 @@ export PATH=/c/zc-dev/msys64/mingw32/bin:$PATH
 make 32 CXX32=i686-w64-mingw32-g++.exe RC32=windres.exe
 ```
 
+注意：编译 32 位后不要把该 PATH 带入下一次默认 `make`，否则 64 位目标会用 32 位编译器产生混合目标文件，
+链接会失败。切换目标前先 `make clean`。
+
 因为内嵌了两个字体，EXE 约 5 MB。Windows 命令行下可用 `build.bat`（需要 PATH 中有 GNU make）。
 
 ## 工具目录约定
@@ -122,26 +135,29 @@ onlylisted=false       ; true 时只显示 files 段列出的文件
 | --- | --- |
 | 单击左侧分类 | 切换分类，选中指示条滑动 |
 | 双击工具卡片 | 启动工具 |
+| 点击卡片右上角星标 | 收藏 / 取消收藏，写入 `config.ini` |
 | 右键工具卡片 | 启动 / 打开所在文件夹 / 查看详情 |
-| 搜索框输入 | 按名称和描述实时过滤当前分类 |
+| 搜索框输入 | 跨全部分类按名称、说明和分类名实时过滤 |
+| 标题栏主题按钮 | 切换亮色 / 暗色主题 |
 | F5 | 重新扫描目录 |
 | Esc | 清空搜索（焦点在搜索框时） |
 | 拖拽标题栏 / 窗口边缘 | 移动 / 调整窗口大小 |
-| 标题栏三个按钮 | 最小化 / 最大化 / 关闭 |
+| 标题栏右侧按钮 | 主题 / 最小化 / 最大化 / 关闭 |
 
-窗口位置、尺寸和工具目录在退出时写入 `config.ini`。
+窗口位置、尺寸、工具目录、主题与收藏在退出时或操作当时写入 `config.ini`（位于 EXE 同目录）。
 
 ## 框架 API
 
 - `wbui::Application::Init / Run`：注册实例、运行消息循环。
 - `wbui::Window`：窗口基类。`Create` 创建窗口，`WndProc` 把消息路由到 `OnPaint`、
   `OnSize`、鼠标、键盘、定时器等虚函数；`OnMessage` 可拦截原始消息（如 `WM_NCHITTEST`）。
-- `wbui::Painter`：矩形、渐变、圆角、边框、直线、文字、图标绘制。
+- `wbui::Painter`：矩形、渐变、圆角、边框、直线、多边形、文字、图标绘制。
 - `wbui::DoubleBuffer`：离屏画布，`Present` 一次拷回，消除闪烁。
 - `wbui::Button` / `CategoryList` / `ToolGrid`：自绘控件，通过回调通知事件。
 - `wbui::Transition`：用 `GetTickCount` 插值的轻量过渡，配合 `WM_TIMER` 使用。
 - `wbui::IconCache`：`ExtractIconExW` 提取图标并全局缓存。
 - `wbui::InitEmbeddedFonts()` / `InitTheme()`：私有加载内嵌字体并初始化主题资源。
+- `wbui::SetTheme(bool)` / `IsDarkTheme()`：切换与查询当前主题。
 - 新增控件时继承 `wbui::Window`，实现需要的虚函数并调用 `Create` 即可；
   默认类名 `WBUIWindowClass` 已包含 `CS_DBLCLKS` 与 `CS_HREDRAW|CS_VREDRAW`。
 
@@ -150,11 +166,13 @@ onlylisted=false       ; true 时只显示 files 段列出的文件
 - `make` / `make 32` / `make test` 均通过，编译期开启 `-Wall -Wextra`，无警告。
 - `bin/scanner-test.exe tools` 正确读出 3 个分类、4 个工具及中文显示名。
 - 32 位程序实机启动，逐项真实输入验证：
-  - 点击“系统工具”：选中项切换、指示条滑动、卡片从 1 个变 2 个；
-  - 对比动画中间帧与结束帧，只有 3px 指示条区域变化，确认是插值而非跳变；
-  - 搜索框输入“计算”：实时过滤到只剩“计算器”卡片；
-  - 双击“计算器”卡片：成功拉起 `win32calc`；
-  - 右键卡片：弹出“启动工具 / 打开文件所在位置 / 工具详情”菜单；
+  - 点击分类：选中项切换、指示条滑动、卡片数量变化；
+  - 对比动画中间帧与结束帧，确认指示条是插值而非跳变；
+  - 搜索框输入"计算"：标题切换为"搜索结果"，跨分类找到"计算器"卡片并标注来源分类；
+  - 双击卡片：成功拉起目标程序；
+  - 点击卡片星标：星标变实心，`config.ini` 写入收藏路径；
+  - 点击标题栏主题按钮：亮暗主题切换，无残留线条，文字对比正常；
+  - 右键卡片：弹出"启动工具 / 打开文件所在位置 / 工具详情"菜单；
   - 刷新按钮与 F5：均重新扫描。
 - 关闭系统字体平滑前后截图逐像素一致，确认内嵌字体 + 抗锯齿不依赖系统设置。
 - 设置 `WINXPSP3` 兼容模式后再次实跑，界面与字体均正常；测试后已清除兼容模式注册表项。

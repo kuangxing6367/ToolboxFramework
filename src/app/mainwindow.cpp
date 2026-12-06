@@ -1,12 +1,12 @@
 #include "mainwindow.h"
 #include "wbui/iconcache.h"
 #include <algorithm>
+#include <cmath>
 
 using namespace wbui;
 
 namespace {
-// WinUI 3 Gallery measurements (demo/gallery.css):
-// 48px title bar, 320px expanded nav pane, 36px page padding.
+// Layout metrics: 48px title bar, 320px nav pane, 36px page padding.
 const int TITLE_H   = 48;
 const int NAV_W     = 320;
 const int PAGE_PAD  = 36;
@@ -57,7 +57,7 @@ LRESULT CALLBACK SearchSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
 MainWindow::MainWindow()
     : search_(nullptr), editBrush_(nullptr), hoverButton_(0),
-      categoryIndex_(0), statusToolCount_(0) {}
+      categoryIndex_(0), statusToolCount_(0), globalSearch_(false) {}
 
 bool MainWindow::Initialize(const std::wstring& rootDir) {
     rootDir_ = rootDir;
@@ -65,10 +65,13 @@ bool MainWindow::Initialize(const std::wstring& rootDir) {
 }
 
 bool MainWindow::OnCreate() {
+    bool dark = wbui::LowerCopy(ReadSetting(L"Theme", L"dark")) != L"light";
+    SetTheme(dark);
+    favorites_ = ReadFavorites();
     editBrush_ = CreateSolidBrush(g_colorInput);
 
     RECT r = ClientRect();
-    // WinUI TextBox: 32px tall, 4px corner radius (frame drawn by parent).
+    // Search box: 32px tall, 4px corner radius (frame drawn by parent).
     search_ = CreateWindowExW(0, L"EDIT", L"",
                               WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
                               NAV_W + PAGE_PAD, TITLE_H + HEADER_H + 12,
@@ -104,18 +107,16 @@ bool MainWindow::OnCreate() {
         Invalidate();
     };
     grid_.OnActivate = [this](int) {
-        int real = CurrentToolIndex();
-        if (real < 0 || categoryIndex_ < 0 ||
-            categoryIndex_ >= static_cast<int>(categories_.size())) return;
-        const ToolItem& tool = categories_[categoryIndex_].tools[real];
-        if (!LaunchTool(tool)) {
-            std::wstring msg = L"无法启动：\n" + tool.path;
+        const ToolItem* tool = CurrentToolPtr();
+        if (!tool) return;
+        if (!LaunchTool(*tool)) {
+            std::wstring msg = L"无法启动：\n" + tool->path;
             MessageBoxW(hwnd_, msg.c_str(), L"工具箱", MB_ICONERROR | MB_OK);
         }
     };
     grid_.OnContext = [this](int, int x, int y) {
-        int real = CurrentToolIndex();
-        if (real < 0) return;
+        const ToolItem* tool = CurrentToolPtr();
+        if (!tool) return;
         HMENU menu = CreatePopupMenu();
         AppendMenuW(menu, MF_STRING, ID_OPEN,   L"启动工具");
         AppendMenuW(menu, MF_STRING, ID_REVEAL, L"打开文件所在位置");
@@ -126,6 +127,7 @@ bool MainWindow::OnCreate() {
                        pt.x, pt.y, 0, hwnd_, nullptr);
         DestroyMenu(menu);
     };
+    grid_.OnToggleFavorite = [this](int index) { ToggleFavorite(index); };
 
     Layout();
     Rescan();
@@ -174,20 +176,37 @@ void MainWindow::OnPaint(wbui::Painter& p) {
     p.Line(0, TITLE_H - 1, w, TITLE_H - 1, g_colorBorder);
     HICON appIcon = IconCache::Get(std::wstring(), 0);
     p.Icon(appIcon, 12, 16, 16);
-    RECT titleText = { 36, 10, w - 160, TITLE_H - 10 };
+    RECT titleText = { 36, 10, w - 208, TITLE_H - 10 };
     p.Text(titleText, L"工具箱", g_fontUI, g_colorText,
            DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
-    // Caption buttons (46px hit targets, WinUI close-hover is #C42B1C).
+    // Caption buttons (46px hit targets). Theme toggle sits left of minimize.
+    RECT themeBtn = { w - 184, 0, w - 138, TITLE_H };
     RECT minBtn   = { w - 138, 0, w - 92, TITLE_H };
     RECT maxBtn   = { w - 92, 0, w - 46, TITLE_H };
     RECT closeBtn = { w - 46, 0, w, TITLE_H };
-    if (hoverButton_ == 1 || hoverButton_ == 2) {
-        p.Fill(hoverButton_ == 1 ? minBtn : maxBtn,
+    if (hoverButton_ >= 1 && hoverButton_ <= 3) {
+        p.Fill(hoverButton_ == 1 ? themeBtn
+               : hoverButton_ == 2 ? minBtn : maxBtn,
                Blend(g_colorTitle, g_colorHover, captionFill_.Value()));
     }
-    if (hoverButton_ == 3) {
+    if (hoverButton_ == 4) {
         p.Fill(closeBtn, Blend(g_colorTitle, g_colorCritical, captionFill_.Value()));
+    }
+    // Theme glyph: crescent for dark, sun for light.
+    if (wbui::IsDarkTheme()) {
+        p.Frame(RECT{ w - 164, 16, w - 154, 32 }, g_colorText);
+        p.Line(w - 167, 20, w - 163, 20, g_colorText);
+    } else {
+        p.Frame(RECT{ w - 165, 17, w - 157, 31 }, g_colorText);
+        for (int i = 0; i < 8; ++i) {
+            double a = i * 3.141592653589793 / 4;
+            int x1 = w - 161 + static_cast<int>(9 * std::cos(a));
+            int y1 = 24 + static_cast<int>(9 * std::sin(a));
+            int x2 = w - 161 + static_cast<int>(12 * std::cos(a));
+            int y2 = 24 + static_cast<int>(12 * std::sin(a));
+            p.Line(x1, y1, x2, y2, g_colorText);
+        }
     }
     p.Line(w - 118, 24, w - 110, 24, g_colorText);                 // minimize
     p.Frame(RECT{ w - 76, 19, w - 62, 29 }, g_colorText);          // maximize
@@ -209,11 +228,17 @@ void MainWindow::OnPaint(wbui::Painter& p) {
     // Page header: title + subtitle.
     RECT pageTitle = { NAV_W + PAGE_PAD, TITLE_H + 24,
                        w - PAGE_PAD, TITLE_H + 60 };
-    p.Text(pageTitle, L"工具箱", g_fontTitle, g_colorText,
+    std::wstring heading = globalSearch_ ? L"搜索结果" : L"工具箱";
+    p.Text(pageTitle, heading.c_str(), g_fontTitle, g_colorText,
            DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-    std::wstring subtitle = L"按目录整理的工具  ·  " +
-                            std::to_wstring(categories_.size()) + L" 个分类  ·  " +
-                            std::to_wstring(statusToolCount_) + L" 个工具";
+    std::wstring subtitle;
+    if (globalSearch_) {
+        subtitle = L"全部分类  ·  找到 " + std::to_wstring(statusToolCount_) + L" 个工具";
+    } else {
+        subtitle = L"按目录整理的工具  ·  " +
+                   std::to_wstring(categories_.size()) + L" 个分类  ·  " +
+                   std::to_wstring(statusToolCount_) + L" 个工具";
+    }
     RECT pageSub = { NAV_W + PAGE_PAD, TITLE_H + 60, w - PAGE_PAD, TITLE_H + 80 };
     p.Text(pageSub, subtitle.c_str(), g_fontSmall, g_colorMuted,
            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
@@ -240,7 +265,7 @@ void MainWindow::OnPaint(wbui::Painter& p) {
     RECT status = { 0, h - STATUS_H, w, h };
     p.Fill(status, g_colorTitle);
     p.Line(0, status.top, w, status.top, g_colorBorder);
-    std::wstring info = L"双击启动  /  右键更多  /  F5 刷新";
+    std::wstring info = L"双击打开  /  点星标收藏  /  搜索全部分类  /  F5 刷新";
     RECT statusText = { PAGE_PAD, status.top, w / 2, h };
     p.Text(statusText, info.c_str(), g_fontSmall, g_colorMuted,
            DT_LEFT | DT_VCENTER | DT_SINGLELINE);
@@ -260,21 +285,19 @@ void MainWindow::OnCommand(WORD id, WORD code, HWND) {
     } else if (id == ID_REFRESH) {
         Rescan();
     } else if (id == ID_OPEN || id == ID_REVEAL || id == ID_DETAILS) {
-        int real = CurrentToolIndex();
-        if (real < 0 || categoryIndex_ < 0 ||
-            categoryIndex_ >= static_cast<int>(categories_.size())) return;
-        const ToolItem& tool = categories_[categoryIndex_].tools[real];
+        const ToolItem* tool = CurrentToolPtr();
+        if (!tool) return;
         if (id == ID_OPEN) {
-            if (!LaunchTool(tool)) {
-                std::wstring msg = L"无法启动：\n" + tool.path;
+            if (!LaunchTool(*tool)) {
+                std::wstring msg = L"无法启动：\n" + tool->path;
                 MessageBoxW(hwnd_, msg.c_str(), L"工具箱", MB_ICONERROR | MB_OK);
             }
         } else if (id == ID_REVEAL) {
-            OpenFolder(ParentDir(tool.path));
+            OpenFolder(ParentDir(tool->path));
         } else {
-            std::wstring detail = L"名称：" + tool.name + L"\n路径：" + tool.path;
-            if (!tool.args.empty()) detail += L"\n参数：" + tool.args;
-            if (!tool.desc.empty()) detail += L"\n说明：" + tool.desc;
+            std::wstring detail = L"名称：" + tool->name + L"\n路径：" + tool->path;
+            if (!tool->args.empty()) detail += L"\n参数：" + tool->args;
+            if (!tool->desc.empty()) detail += L"\n说明：" + tool->desc;
             MessageBoxW(hwnd_, detail.c_str(), L"工具详情", MB_ICONINFORMATION | MB_OK);
         }
     }
@@ -300,6 +323,7 @@ void MainWindow::OnLButtonDown(int x, int y) {
             return;
         }
         if (x >= w - 138) { ShowWindow(hwnd_, SW_MINIMIZE); return; }
+        if (x >= w - 184) { SetDark(!wbui::IsDarkTheme()); return; }
     }
 }
 
@@ -307,9 +331,10 @@ void MainWindow::OnMouseMove(int x, int y) {
     int w = ClientRect().right;
     int button = 0;
     if (y >= 0 && y < TITLE_H) {
-        if (x >= w - 46) button = 3;
-        else if (x >= w - 92) button = 2;
-        else if (x >= w - 138) button = 1;
+        if (x >= w - 46) button = 4;
+        else if (x >= w - 92) button = 3;
+        else if (x >= w - 138) button = 2;
+        else if (x >= w - 184) button = 1;
     }
     if (button != hoverButton_) {
         hoverButton_ = button;
@@ -328,6 +353,44 @@ void MainWindow::OnMouseLeave() {
     }
 }
 
+void MainWindow::SetDark(bool dark) {
+    wbui::SetTheme(dark);
+    WriteSetting(L"Theme", dark ? L"dark" : L"light");
+    if (editBrush_) { DeleteObject(editBrush_); editBrush_ = nullptr; }
+    editBrush_ = CreateSolidBrush(g_colorInput);
+    SyncThemeButton();
+    Invalidate();
+}
+
+void MainWindow::SyncThemeButton() {
+    hoverButton_ = 0;
+    captionFill_.Set(0);
+    Invalidate();
+}
+
+void MainWindow::ToggleFavorite(int gridIndex) {
+    if (gridIndex < 0 || gridIndex >= static_cast<int>(filteredIndices_.size()) ||
+        gridIndex >= static_cast<int>(filteredCats_.size())) return;
+    int c = filteredCats_[gridIndex];
+    int real = filteredIndices_[gridIndex];
+    if (c < 0 || c >= static_cast<int>(categories_.size())) return;
+    if (real < 0 || real >= static_cast<int>(categories_[c].tools.size())) return;
+    const ToolItem& tool = categories_[c].tools[real];
+    if (IsFavorite(favorites_, tool.path)) {
+        std::vector<std::wstring> next;
+        for (size_t i = 0; i < favorites_.size(); ++i) {
+            if (wbui::LowerCopy(favorites_[i]) != wbui::LowerCopy(tool.path))
+                next.push_back(favorites_[i]);
+        }
+        favorites_ = next;
+    } else {
+        favorites_.push_back(tool.path);
+    }
+    SaveFavorites(favorites_);
+    ApplyFilter();
+    Invalidate();
+}
+
 void MainWindow::OnTimer(UINT_PTR id) {
     if (id != 1 || !captionFill_.Tick()) return;
     if (captionFill_.Active()) Invalidate();
@@ -341,7 +404,7 @@ LRESULT MainWindow::OnMessage(UINT msg, WPARAM wp, LPARAM lp, bool& handled) {
         RECT r = ClientRect();
         const int m = 4;
         if (pt.y < TITLE_H) {
-            if (pt.x >= r.right - 138) { handled = true; return HTCLIENT; }
+            if (pt.x >= r.right - 184) { handled = true; return HTCLIENT; }
             handled = true;
             return HTCAPTION;
         }
@@ -397,14 +460,23 @@ void MainWindow::Rescan() {
 
 void MainWindow::ApplyFilter() {
     filteredIndices_.clear();
+    filteredCats_.clear();
     std::vector<ToolGrid::Item> items;
-    if (categoryIndex_ >= 0 && categoryIndex_ < static_cast<int>(categories_.size())) {
-        std::wstring query = LowerCopy(searchText_);
-        const std::vector<ToolItem>& tools = categories_[categoryIndex_].tools;
+    std::wstring query = LowerCopy(searchText_);
+    globalSearch_ = !query.empty();
+
+    // With a query, search across every category. Otherwise show the selected one.
+    int firstCat = globalSearch_ ? 0 : categoryIndex_;
+    int lastCat  = globalSearch_ ? static_cast<int>(categories_.size()) - 1
+                                 : categoryIndex_;
+    for (int c = firstCat; c <= lastCat; ++c) {
+        if (c < 0 || c >= static_cast<int>(categories_.size())) continue;
+        const std::vector<ToolItem>& tools = categories_[c].tools;
         for (size_t i = 0; i < tools.size(); ++i) {
             if (!query.empty() &&
                 LowerCopy(tools[i].name).find(query) == std::wstring::npos &&
-                LowerCopy(tools[i].desc).find(query) == std::wstring::npos) {
+                LowerCopy(tools[i].desc).find(query) == std::wstring::npos &&
+                LowerCopy(tools[i].category).find(query) == std::wstring::npos) {
                 continue;
             }
             ToolGrid::Item gridItem;
@@ -415,8 +487,12 @@ void MainWindow::ApplyFilter() {
             gridItem.workdir = tools[i].workdir;
             gridItem.icon = tools[i].icon;
             gridItem.iconIndex = tools[i].iconIndex;
+            gridItem.category = globalSearch_ ? tools[i].category : std::wstring();
+            gridItem.badge = ToolTypeBadge(tools[i].path);
+            gridItem.favorite = IsFavorite(favorites_, tools[i].path);
             items.push_back(gridItem);
             filteredIndices_.push_back(static_cast<int>(i));
+            filteredCats_.push_back(c);
         }
     }
     statusToolCount_ = static_cast<int>(items.size());
@@ -427,6 +503,17 @@ int MainWindow::CurrentToolIndex() const {
     if (grid_.Selected < 0 ||
         grid_.Selected >= static_cast<int>(filteredIndices_.size())) return -1;
     return filteredIndices_[grid_.Selected];
+}
+
+const ToolItem* MainWindow::CurrentToolPtr() const {
+    if (grid_.Selected < 0 ||
+        grid_.Selected >= static_cast<int>(filteredIndices_.size())) return nullptr;
+    if (grid_.Selected >= static_cast<int>(filteredCats_.size())) return nullptr;
+    int c = filteredCats_[grid_.Selected];
+    int t = filteredIndices_[grid_.Selected];
+    if (c < 0 || c >= static_cast<int>(categories_.size())) return nullptr;
+    if (t < 0 || t >= static_cast<int>(categories_[c].tools.size())) return nullptr;
+    return &categories_[c].tools[t];
 }
 
 void MainWindow::ShowToolInfo(int index) {
