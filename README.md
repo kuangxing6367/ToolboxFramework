@@ -58,13 +58,14 @@ ToolboxFramework/
 
 ## 授权
 
-本框架依 [Toolbox Framework License 1.0](LICENSE.md) 授权，第三方组件归属见 [NOTICE](NOTICE)。
+本框架依 [Toolbox Framework License 1.0.1](LICENSE.md) 授权，第三方组件归属见 [NOTICE](NOTICE)。
 
 核心边界：
 
 - 用本框架接口编写、未改动框架源码的应用程序，不受框架协议约束，
-  可以闭源、商用、采用任何许可证。
-- 改动框架源码并向他人提供修改版的，须公开所改部分的源码。
+  可以闭源、商用、采用任何许可证，也无须保留框架声明。
+- 改动框架源码并向他人提供修改版的，须公开所改部分的源码；义务仅及于框架源码，
+  不及于使用框架编写的应用程序。
 - 内嵌字体 Noto Sans SC 子集依 SIL OFL 1.1 单独授权，见 `res/font/OFL.txt`。
 
 ## 构建

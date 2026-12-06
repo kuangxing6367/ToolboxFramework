@@ -1,35 +1,45 @@
 Toolbox Framework
 Copyright (C) 2026 Toolbox Framework contributors
 
-本作品依 Toolbox Framework License 1.0 授权，协议全文见 LICENSE.md。
+This work is licensed under the Toolbox Framework License 1.0.1.
+The full license text is in LICENSE.md.
 
 --------------------------------------------------------------------------------
-第三方组件
+Third-Party Components
 --------------------------------------------------------------------------------
 
-1. Noto Sans SC（内嵌字体子集）
+1. Noto Sans SC (embedded font subset)
 
-   本项目在 res/font/ 中包含 Noto Sans SC 可变字体的静态化子集：
+   This project includes static subsets of the Noto Sans SC variable font in
+   res/font/:
      - res/font/ToolboxUI-Regular.ttf
      - res/font/ToolboxUI-Semibold.ttf
 
-   字体依据 SIL Open Font License 1.1 授权，许可全文见 res/font/OFL.txt。
-   字体名称在子集化过程中改为 "Toolbox UI"，字体本身仍受 OFL 1.1 约束。
-   原始字体版权归 Google Inc. 及 Noto 项目贡献者所有。
+   The fonts are licensed under the SIL Open Font License 1.1; the full license
+   text is in res/font/OFL.txt. The font family name was changed to "Toolbox UI"
+   during subsetting; the fonts remain subject to OFL 1.1. Original font
+   copyright is held by Google Inc. and the Noto project contributors.
 
-   字体子集化过程：可变字体在 wght 400 / 600 处静态化，保留 GB2312 字符集
-   及界面所需字符，剥离 GSUB/GPOS/GDEF/BASE/JSTF/DSIG 表。
+   Subsetting process: the variable font was instanced at wght 400 and 600,
+   reduced to the GB2312 character set plus the characters required by the UI,
+   and the GSUB/GPOS/GDEF/BASE/JSTF/DSIG tables were removed.
 
 2. Win32 SDK / GDI
 
-   本项目使用 Windows SDK 提供的系统 API 与系统库，这些组件由 Microsoft 提供，
-   不属于本项目源码，依其各自的许可条款使用。
+   This project uses system APIs and libraries provided by the Windows SDK.
+   These components are supplied by Microsoft, are not part of this project's
+   source code, and are used under their respective license terms.
 
 --------------------------------------------------------------------------------
-授权边界摘要
+License Boundaries (Summary)
 --------------------------------------------------------------------------------
 
-- 仅使用本框架接口编写、未修改本框架源码的应用程序，不受 LICENSE.md 约束，
-  可采用任何许可证，包括闭源商业授权。
-- 修改本框架源码并向他人提供修改版的，须依 LICENSE.md 第 4 节公开修改部分的源码。
-- 完整条款见 LICENSE.md。
+- Applications written using the Framework's interfaces, without modifying
+  Covered Software, are not governed by LICENSE.md and may use any license,
+  including closed commercial licensing.
+- Those who modify Covered Software and convey the modified version must make
+  the Modifications available in source form under Section 5 of LICENSE.md.
+- The embedded Noto Sans SC subset is licensed separately under SIL OFL 1.1;
+  see res/font/OFL.txt.
+
+The full terms are in LICENSE.md.

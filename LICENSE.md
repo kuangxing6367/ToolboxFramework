@@ -1,145 +1,143 @@
 # Toolbox Framework License
 
-Version 1.0, 2026-12-06
+Version 1.0.1, 2026-12-06
 
 Copyright (C) 2026 Toolbox Framework contributors
 
-## 序言
+## Preamble
 
-本许可证是一份附条件的著作权授权协议，适用于 Toolbox Framework（以下简称"本框架"），
-包括其框架层源码、头文件、资源脚本、构建脚本以及随附的内嵌字体子集。
+This License is a conditional copyright license for the Toolbox Framework (the "Framework"), covering its framework source code, header files, resource scripts, build scripts, and related materials.
 
-本框架的授权目标是：允许任何人自由使用本框架来构建、分发任何形式的应用程序，
-包括专有软件；同时要求那些修改了本框架源码并对外提供修改版的人，把修改部分的源码公开。
+The intent of this License is twofold: to permit anyone to freely use the Framework to build, distribute, and commercialize applications of any kind, including proprietary software; and to require that those who modify the Framework's source code and convey the modified version make the modifications available in source form.
 
-判断义务是否产生，只问一件事：**你是否修改了本框架的源码，并把修改版提供给他人？**
-如果你只是使用本框架提供的接口来编写自己的程序，而没有改动本框架的任何源码，
-那么你的程序不受本许可证约束，可以使用任何许可证，也可以完全闭源。
+Whether an obligation arises depends on a single question: **have you modified the Framework's Covered Software and conveyed the modified version to others?** If you merely use the Framework's interfaces to write your own program without altering any Covered Software, that program is not governed by this License and may use any license, or no license, including fully closed commercial licensing.
 
-本许可证为独立制定的授权协议，不是 AGPL-3.0，也不是其修改版或衍生协议。
-其授权条件以本文为准，核心边界见第 4 节与第 5 节。
+This License is an independent instrument. It is not the GNU Affero General Public License version 3, nor a modified or derivative version of it. Its terms are governed solely by this document; the operative boundaries are set out in Sections 5, 6, and 8.
 
-## 0. 定义
+## 1. Definitions
 
-- "本许可证"指本文件，Toolbox Framework License 1.0。
-- "本框架"指依本许可证授权的作品，其源码范围由第 1 节界定。
-- "修改"指复制或改编本框架的全部或部分源码，且该行为需要著作权人许可；
-  仅制作精确副本不构成修改。
-- "修改版"指对本框架进行修改后得到的作品。
-- "衍生应用"指任何调用、链接、包含、内嵌本框架，或使用本框架接口编写的程序，
-  且该程序本身未包含对本框架源码的修改。
-- "传播"指使他人能够获得副本的任何行为，包括分发、发布、提供下载。
-- "提供"指向他人传播副本，或通过计算机网络使他人能够与之交互。
-- "对应源码"指生成、安装、运行某一作品，以及对其进行修改所需的全部源码，
-  包括相关脚本与资源文件。
-- "你"指获得本许可证授权的任何个人或组织。
+- **"License"** means this document, Toolbox Framework License 1.0.1.
+- **"Covered Software"** means the source code and resources of the Framework identified in Section 2, the Executable Form of that source code, and any Modifications thereof, in each case including portions of them.
+- **"Source Code Form"** means the form of the work preferred for making modifications.
+- **"Executable Form"** means any form of the work other than Source Code Form.
+- **"Modification"** means (a) any file in Source Code Form that results from an addition to, deletion from, or modification of the contents of Covered Software; or (b) any new file in Source Code Form that contains Covered Software. Making an exact copy does not constitute a Modification.
+- **"Modified Version"** means Covered Software that contains one or more Modifications.
+- **"Application"** means a work that combines Covered Software with other material in separate files, where the Covered Software is not Modified. An Application may be an executable program, a library consumer, or any other work that uses the Framework through its interfaces.
+- **"Convey"** means to make a copy available to any third party, by any means, including distribution, publication, download, or making the work available over a computer network.
+- **"Corresponding Source"** means all source code and resources needed to generate, build, install, and run Covered Software or a Modified Version, and to modify it, including relevant scripts and resource files.
+- **"Copyright Holder"** means the copyright owner or owners of the Covered Software.
+- **"You"** means any individual or legal entity exercising rights under this License.
 
-## 1. 源码范围
+## 2. Scope of Covered Software
 
-本框架源码包括本仓库中以下路径下的文件：
+The Covered Software consists of the files under the following paths in this repository:
 
 - `include/wbui/`
 - `src/framework/`
-- `res/`（图标、manifest、资源脚本、内嵌字体子集）
-- `Makefile`、`build.bat`
+- `res/` (resource scripts, manifest, icons), **excluding** the font files under `res/font/`
+- `Makefile`, `build.bat`
 
-以下路径中的文件不属于本框架源码：
+The following are **not** Covered Software:
 
-- `src/app/`（示例启动器应用）
-- `tools/`（示例工具目录）
-- `tests/`（测试代码）
+- the font files under `res/font/`, which are licensed separately under the SIL Open Font License 1.1 (see `res/font/OFL.txt`);
+- `src/app/` (the sample launcher application);
+- `tools/` (sample tool directories);
+- `tests/` (test code).
 
-上述示例应用、示例工具与测试代码同样依本许可证授权，但不计入第 4 节所称
-"本框架修改"的判定范围。你可以自由替换、删除它们而不触发开源义务。
+The sample application, sample tools, and test code are also licensed under this License. When You Convey them, You must retain their copyright and license notices, but Sections 4, 5, and 7 do not apply to them. You may replace or remove them freely, and doing so does not trigger the obligations of Section 5.
 
-## 2. 基本权限
+## 3. License Grants
 
-本许可证明确授予你无条件运行未修改版本框架的权限，以及对输出结果的完全权利。
+Subject to the terms of this License, each Copyright Holder grants You a worldwide, royalty-free, non-exclusive license to:
 
-只要你未传播本框架，你可以自由复制、运行、构建、备份而不受任何条件约束。
-你可以为任何目的使用本框架，包括商业用途，本许可证不设置使用领域或商业用途限制。
+- use, reproduce, build, and make backups of the unmodified Covered Software without condition;
+- modify the Covered Software;
+- Convey the Covered Software, with or without Modifications;
+- use the Covered Software as part of an Application.
 
-## 3. 原样传播
+There are no restrictions on the field of use or on commercial use.
 
-你可以按任意媒介传播本框架的精确副本，条件是：
+## 4. Conveying Unmodified Covered Software
 
-- 在每份副本上显著保留著作权声明与本许可证声明；
-- 保持完整的免责声明；
-- 随副本附上本许可证全文；
-- 不得移除或改动第 7 节要求保留的声明。
+You may Convey exact copies of the Covered Software by any medium, provided that You:
 
-你可以为副本定价，也可以免费提供；可以对传播收取费用或提供有偿支持与担保。
+- keep all copyright and license notices intact on every copy;
+- keep the warranty disclaimer intact;
+- include a complete copy of this License with each copy;
+- do not remove or alter any notice identified in Section 8.
 
-## 4. 修改版的传播
+You may charge for copies, and You may offer paid support or warranties.
 
-如果你修改了本框架源码，并传播该修改版，或以修改版通过网络提供服务，
-你必须同时满足以下条件：
+## 5. Conveying Modified Versions
 
-- 4.1 在修改版中显著标注你做了修改，并注明修改日期；
-- 4.2 以本许可证授权你的修改版，且不得附加进一步限制；
-- 4.3 随修改版提供其对应源码，或通过公网可访问的服务器免费提供获取途径；
-- 4.4 保留原始著作权声明、本许可证声明与免责声明；
-- 4.5 允许他人基于你的修改版继续修改和传播，权利不低于本许可证所授予的。
+If You create a Modified Version and Convey it, You must:
 
-你可以只公开你所做的修改（例如以补丁仓库或公开 fork 的形式），
-无需公开你的衍生应用源码，也无需公开与本框架无关的代码。
+- 5.1 mark the Modified Version prominently as modified, with the date of modification;
+- 5.2 license the Modifications under this License, without additional restrictions;
+- 5.3 provide the Corresponding Source of the Modified Version, either with it or through a publicly accessible server at no charge;
+- 5.4 retain the original copyright, license, and warranty-disclaimer notices;
+- 5.5 permit others to further modify and Convey Your Modified Version under terms no less permissive than this License.
 
-本条义务仅针对本框架源码的修改。仅修改 `src/app/`、`tools/` 或 `tests/`
-下的文件，不构成对本框架源码的修改，不触发本条义务。
+You may publish only Your Modifications (for example, as a patch repository or a public fork). You are not required to publish the source of any Application, nor of any code that is not Covered Software.
 
-## 5. 衍生应用的授权自由
+The obligations in this Section apply only to Covered Software and Modifications. Files of an Application that are not Covered Software are not subject to this Section. In particular, changes limited to `src/app/`, `tools/`, or `tests/` do not trigger these obligations.
 
-只要本框架源码未被你修改，你使用本框架编写的衍生应用：
+## 6. Applications Are Not Covered
 
-- 不受本许可证约束，你可以使用任何许可证授权，也可以选择不公开源码；
-- 可以闭源、商用、单独定价，无需向本框架著作权人支付任何费用；
-- 本许可证不要求你的衍生应用采用本许可证，也不要求其提供对应源码。
+If You have not Modified the Covered Software, an Application written with the Framework:
 
-你可以在衍生应用中静态链接、动态链接、包含头文件、复制头文件声明、调用接口，
-这些行为本身均不视为对本框架源码的修改。
+- is not governed by this License; You may license it under any terms, or keep it closed;
+- may be closed-source, commercial, and priced independently, with no payment due to the Copyright Holder;
+- is not required to adopt this License or to provide corresponding source.
 
-若你同时修改了本框架源码并编写了衍生应用，第 4 节的义务仅及于本框架的修改部分，
-不及于你的衍生应用。
+Statically or dynamically linking, including header files, copying header declarations, and calling the Framework's interfaces do not, by themselves, constitute Modifications of Covered Software.
 
-## 6. 远程网络交互
+If You both Modify Covered Software and write an Application, the obligations of Section 5 extend only to the Covered Software and Modifications, and not to the Application.
 
-如果你修改了本框架源码，并通过计算机网络向用户提供与该修改版的交互服务，
-你必须以显著方式向这些用户提供获取该修改版对应源码的机会，且不得收费。
-本条仅在你修改本框架源码时适用；使用未修改版本框架提供服务的，不适用本条。
+## 7. Network Interaction
 
-## 7. 声明保留
+If You have Modified the Covered Software and make a Modified Version available for remote interaction over a computer network, You must provide the users of that service with a prominent opportunity to obtain the Corresponding Source of the Modified Version, at no charge.
 
-传播本框架、修改版或衍生应用时，你不得移除或遮蔽下列内容：
+This Section applies only when You have Modified the Covered Software. Using an unmodified Framework to provide a service does not trigger this Section.
 
-- 本框架的著作权声明；
-- 本许可证的名称与获取途径；
-- 随附字体依据 SIL Open Font License 1.1 授权的声明（见 `res/font/OFL.txt`）；
-- `NOTICE` 文件中列明的归属信息。
+## 8. Notice Retention
 
-衍生应用可在其自身的关于界面或文档中展示上述声明；以可执行文件形式传播时，
-可在随附文件（如 NOTICE 或文档）中集中展示。
+When Conveying Covered Software or a Modified Version, You must not remove or obscure:
 
-## 8. 商标与其他权利
+- the copyright notice of the Framework;
+- the name of this License and how to obtain it;
+- the notice that the bundled fonts are licensed under the SIL Open Font License 1.1 (see `res/font/OFL.txt`);
+- the attribution information listed in the NOTICE file.
 
-本许可证不授予使用本框架著作权人商标、服务标记或产品名称的权利。
-本许可证不授予任何专利许可，也不构成对任何专利权的承诺或放弃。
+This Section does not impose any requirement on Applications. An Application that merely uses the Framework through its interfaces has no obligation to reproduce these notices. Third-party components bundled with the Framework (such as the fonts) remain subject to their own licenses, and their attribution requirements are governed by those licenses.
 
-## 9. 终止
+## 9. Trademarks and Patents
 
-如果你违反本许可证，你的授权自动终止。若你在收到权利人通知后 30 日内
-纠正违约行为，授权可恢复，但权利人已因你的违约而采取的行动不受影响。
+This License does not grant any right to use the Framework's trademarks, service marks, or product names. This License does not grant any patent license, nor does it constitute a commitment to, or a waiver of, any patent right.
 
-## 10. 免责与责任限制
+## 10. Termination
 
-本框架按"现状"提供，不附带任何明示或默示担保，包括但不限于适销性、
-特定用途适用性与不侵权担保。
+Your rights under this License terminate automatically if You breach its terms. If You cure the breach within thirty (30) days after receiving written notice from the Copyright Holder, Your rights are reinstated automatically, without prejudice to any action the Copyright Holder has already taken in respect of the breach.
 
-在法律允许的最大范围内，著作权人对因本框架或其使用产生的任何损害
-不承担赔偿责任，包括直接、间接、附带、特殊或惩罚性损害。
+## 11. Disclaimer and Limitation of Liability
 
-## 11. 版本与适用
+The Framework is provided "as is", without warranty of any kind, express or implied, including but not limited to the warranties of merchantability, fitness for a particular purpose, and non-infringement.
 
-本许可证版本号为 1.0。本框架著作权人可发布后续版本，后续版本若明确声明
-兼容，你可自行选择适用 1.0 或后续版本。
+To the maximum extent permitted by law, the Copyright Holder is not liable for any damages arising out of or in connection with the Framework or its use, including direct, indirect, incidental, special, or punitive damages.
 
-本许可证不适用于随附字体；字体的授权条款见 `res/font/OFL.txt`。
+## 12. Version and Future Versions
+
+The version of this License is 1.0.1. Copyright Holders may publish subsequent versions. You may apply this version or any later version that is explicitly declared compatible.
+
+The font files under `res/font/` are not licensed under this License; their terms are governed by the SIL Open Font License 1.1 (see `res/font/OFL.txt`).
+
+## Exhibit A - Suggested Notice
+
+To identify Covered Software and Modifications, the following notice is recommended at the top of each source file:
+
+    Toolbox Framework
+    Copyright (C) 2026 Toolbox Framework contributors
+    Licensed under Toolbox Framework License 1.0.1 (see LICENSE.md).
+    Modifications: <describe changes and date, if any>
+
+The form of this notice is recommended, not mandatory; the requirements of Sections 4, 5, and 8 govern.
