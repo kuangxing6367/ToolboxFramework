@@ -1,0 +1,7 @@
+#include "resource.h"
+
+IDI_APP ICON "app.ico"
+IDI_APP 24 "manifest.xml"
+
+IDR_FONT_REGULAR  RCDATA "font/ToolboxUI-Regular.ttf"
+IDR_FONT_SEMIBOLD RCDATA "font/ToolboxUI-Semibold.ttf"

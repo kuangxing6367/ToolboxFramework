@@ -1,0 +1,50 @@
+// Application data model: INI parsing, tool scanning, settings, launching.
+#ifndef TOOLBOX_MODEL_H
+#define TOOLBOX_MODEL_H
+
+#include "wbui/core.h"
+#include <map>
+#include <vector>
+
+struct ToolItem {
+    std::wstring name;
+    std::wstring desc;
+    std::wstring path;
+    std::wstring args;
+    std::wstring workdir;
+    std::wstring icon;
+    int iconIndex = 0;
+};
+
+struct CategoryItem {
+    std::wstring name;
+    std::wstring desc;
+    std::vector<ToolItem> tools;
+};
+
+// Minimal INI reader. Handles UTF-8 (with/without BOM), UTF-16LE BOM, and ANSI.
+class IniFile {
+public:
+    bool Load(const std::wstring& path);
+    std::wstring Get(const std::wstring& section, const std::wstring& key,
+                     const std::wstring& fallback = std::wstring()) const;
+    bool HasSection(const std::wstring& section) const;
+    std::vector<std::wstring> Keys(const std::wstring& section) const;
+    void Set(const std::wstring& section, const std::wstring& key,
+             const std::wstring& value);
+
+private:
+    std::map<std::wstring, std::map<std::wstring, std::wstring> > data_;
+};
+
+// Scan a root directory: each subdirectory becomes a category.
+bool ScanTools(const std::wstring& root, std::vector<CategoryItem>& out);
+
+std::wstring AppDir();
+std::wstring ReadSetting(const std::wstring& key, const std::wstring& fallback);
+void         WriteSetting(const std::wstring& key, const std::wstring& value);
+
+bool LaunchTool(const ToolItem& item);
+bool OpenFolder(const std::wstring& path);
+
+#endif // TOOLBOX_MODEL_H

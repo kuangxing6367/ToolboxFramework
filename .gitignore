@@ -1,0 +1,17 @@
+# 构建产物
+build32/
+build64/
+bin/
+
+# 运行时生成
+config.ini
+
+# 字体原始文件（仅用于生成子集，构建不需要）
+res/font/NotoSansCJKsc-Regular.otf
+res/font/NotoSansSC-Variable.ttf
+
+# 测试与临时文件
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
