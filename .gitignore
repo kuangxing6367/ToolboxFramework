@@ -17,4 +17,5 @@ res/font/NotoSansSC-Variable.ttf
 Thumbs.db
 tests/screenshots/
 tests/screenshots_sample/
+tests/screenshots_features/
 examples/toolbox-sample/*.zip

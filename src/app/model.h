@@ -15,6 +15,7 @@ struct ToolItem {
     std::wstring icon;
     int iconIndex = 0;
     std::wstring category;   // owning category, shown on global-search cards
+    std::wstring publisher;  // optional, shown in the hover/info tip
 };
 
 struct CategoryItem {

@@ -49,6 +49,7 @@ public:
     std::vector<Item> Items;
     int Selected = -1;
     int ItemHeight = 40;   // navigation item height
+    bool Compact = false;  // narrow rail: icon only, no labels
     std::function<void(int)> OnSelectionChanged;
 
     void SetItems(const std::vector<Item>& items);
@@ -86,6 +87,7 @@ public:
         int iconIndex = 0;
         std::wstring category;   // shown as a tag on global-search cards
         std::wstring badge;      // file-type badge, e.g. EXE
+        std::wstring publisher;  // shown in the info tip
         bool favorite = false;
     };
 
@@ -94,6 +96,7 @@ public:
     std::function<void(int)> OnActivate;
     std::function<void(int, int, int)> OnContext;
     std::function<void(int)> OnToggleFavorite;
+    std::function<void(int, int, int)> OnHoverChanged;  // index, screen x, screen y
 
     void SetItems(const std::vector<Item>& items);
     void ResetScroll();

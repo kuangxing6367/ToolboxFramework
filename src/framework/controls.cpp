@@ -173,6 +173,14 @@ void CategoryList::OnPaint(Painter& p) {
                 }
             }
 
+            if (Compact) {
+                // Narrow rail: centre a single glyph, no text or secondary line.
+                int cx = (cell.left + cell.right) / 2 - 8;
+                DrawFolderIcon(p, cx, y + 11);
+                y += ItemHeight;
+                continue;
+            }
+
             DrawFolderIcon(p, cell.left + 12, y + 11);
 
             RECT nameRect = { cell.left + 38, y + 3, cell.right - 40, y + 22 };
@@ -450,12 +458,18 @@ void ToolGrid::OnMouseMove(int x, int y) {
         hoverFill_.AnimateTo(hit >= 0 ? 255 : 0, 83);
         if (hwnd_) SetTimer(hwnd_, 2, 16, nullptr);
         Invalidate();
+        if (OnHoverChanged) {
+            POINT pt = { x, y };
+            ClientToScreen(hwnd_, &pt);
+            OnHoverChanged(hit, pt.x, pt.y);
+        }
     }
 }
 
 void ToolGrid::OnMouseLeave() {
     hover_ = -1;
     Invalidate();
+    if (OnHoverChanged) OnHoverChanged(-1, 0, 0);
 }
 
 bool ToolGrid::OnMouseWheel(int delta, int, int) {

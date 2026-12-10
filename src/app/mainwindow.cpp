@@ -9,6 +9,7 @@ namespace {
 // Layout metrics: 48px title bar, 320px nav pane, 36px page padding.
 const int TITLE_H   = 48;
 const int NAV_W     = 320;
+const int NAV_RAIL  = 56;    // collapsed navigation width
 const int PAGE_PAD  = 36;
 const int HEADER_H  = 80;   // 24px margin + title 36 + subtitle 20
 const int TOOLBAR_H = 56;
@@ -22,6 +23,69 @@ const WORD ID_DETAILS = 2003;
 
 // The native EDIT paints its own background over the parent's frame and
 // placeholder. Subclass only WM_PAINT to draw those on top of the text.
+// A floating info card shown on hover / right-click details. It is a separate
+// topmost tool window so it is never painted over by the tool grid child.
+class InfoTip : public wbui::Window {
+public:
+    const wbui::ToolGrid::Item* Item = nullptr;
+
+    bool Show(HWND owner, int screenX, int screenY) {
+        if (!Valid()) {
+            if (!Create(L"", L"", WS_POPUP,
+                        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
+                        screenX, screenY, W, H, owner, nullptr)) return false;
+        }
+        SetWindowPos(hwnd_, HWND_TOPMOST, screenX, screenY, W, H,
+                     SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        Invalidate();
+        return true;
+    }
+    void Hide() { if (Valid()) ShowWindow(hwnd_, SW_HIDE); }
+    static const int W = 348;
+    static const int H = 168;
+
+protected:
+    void OnPaint(wbui::Painter& p) override {
+        RECT r = ClientRect();
+        int w = r.right, h = r.bottom;
+        p.Rounded(RECT{ 0, 0, w, h }, 8, g_colorControl, g_colorBorder);
+        p.Rounded(RECT{ 0, 12, 4, h - 12 }, 2, g_colorAccent, NO_BORDER);
+        if (!Item) return;
+        int tx = 18;
+        RECT title = { tx, 14, w - 16, 40 };
+        p.Text(title, Item->name.c_str(), g_fontIcon, g_colorText,
+               DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        if (!Item->badge.empty()) {
+            int bw = 12 + 7 * static_cast<int>(Item->badge.size());
+            RECT badge = { w - 16 - bw, 18, w - 16, 36 };
+            p.Rounded(badge, 3, g_colorSubtle, g_colorBorder);
+            p.Text(badge, Item->badge.c_str(), g_fontSmall, g_colorMuted,
+                   DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        }
+        p.Line(16, 44, w - 16, 44, g_colorBorder);
+        RECT cap = { tx, 50, w - 16, 70 };
+        p.Text(cap, L"这是什么意思：", g_fontSmall, g_colorAccent,
+               DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        RECT body = { tx, 72, w - 16, 116 };
+        COLORREF oldText = SetTextColor(p.DC(), g_colorText);
+        int oldMode = SetBkMode(p.DC(), TRANSPARENT);
+        DrawTextW(p.DC(), Item->desc.c_str(), -1, &body,
+                  DT_LEFT | DT_TOP | DT_WORDBREAK | DT_NOPREFIX);
+        SetBkMode(p.DC(), oldMode);
+        SetTextColor(p.DC(), oldText);
+        std::wstring meta = L"发布者：";
+        meta += Item->publisher.empty() ? L"未标注" : Item->publisher;
+        if (!Item->category.empty()) meta += L"   分类：" + Item->category;
+        RECT metaRect = { tx, 120, w - 16, 140 };
+        p.Text(metaRect, meta.c_str(), g_fontSmall, g_colorMuted,
+               DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        RECT foot = { tx, 142, w - 16, h - 8 };
+        p.Text(foot, L"信息来源于图吧工具箱 · 示例不含第三方程序",
+               g_fontSmall, g_colorMuted,
+               DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    }
+};
+
 WNDPROC g_origSearchProc = nullptr;
 
 LRESULT CALLBACK SearchSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -56,8 +120,10 @@ LRESULT CALLBACK SearchSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 MainWindow::MainWindow()
-    : search_(nullptr), editBrush_(nullptr), hoverButton_(0),
-      categoryIndex_(0), statusToolCount_(0), globalSearch_(false) {}
+    : tip_(nullptr), search_(nullptr), editBrush_(nullptr), hoverButton_(0),
+      categoryIndex_(0), statusToolCount_(0), globalSearch_(false),
+      navCollapsed_(false), navHover_(false), navWidth_(NAV_W), navTarget_(NAV_W),
+      tipIndex_(-1), tipX_(0), tipY_(0), lastHoverX_(0), lastHoverY_(0) {}
 
 bool MainWindow::Initialize(const std::wstring& rootDir) {
     rootDir_ = rootDir;
@@ -65,8 +131,12 @@ bool MainWindow::Initialize(const std::wstring& rootDir) {
 }
 
 bool MainWindow::OnCreate() {
+    tip_ = static_cast<void*>(new InfoTip());
     bool dark = wbui::LowerCopy(ReadSetting(L"Theme", L"dark")) != L"light";
     SetTheme(dark);
+    navCollapsed_ = wbui::LowerCopy(ReadSetting(L"NavCollapsed", L"false")) == L"true";
+    navWidth_ = navTarget_ = navCollapsed_ ? NAV_RAIL : NAV_W;
+    navAnim_.Set(navWidth_);
     favorites_ = ReadFavorites();
     editBrush_ = CreateSolidBrush(g_colorInput);
 
@@ -128,6 +198,11 @@ bool MainWindow::OnCreate() {
         DestroyMenu(menu);
     };
     grid_.OnToggleFavorite = [this](int index) { ToggleFavorite(index); };
+    grid_.OnHoverChanged = [this](int index, int sx, int sy) {
+        if (index < 0) { HideInfoTip(); return; }
+        lastHoverX_ = sx; lastHoverY_ = sy;
+        ShowInfoTip(index, sx, sy);
+    };
 
     Layout();
     Rescan();
@@ -142,23 +217,29 @@ void MainWindow::OnDestroy() {
     WriteSetting(L"WinY", std::to_wstring(wr.top));
     WriteSetting(L"WinW", std::to_wstring(wr.right - wr.left));
     WriteSetting(L"WinH", std::to_wstring(wr.bottom - wr.top));
+    WriteSetting(L"NavCollapsed", navCollapsed_ ? L"true" : L"false");
+    if (tip_) { static_cast<InfoTip*>(tip_)->Destroy(); delete static_cast<InfoTip*>(tip_); tip_ = nullptr; }
     if (editBrush_) { DeleteObject(editBrush_); editBrush_ = nullptr; }
     PostQuitMessage(0);
 }
+
+int MainWindow::NavWidth() const { return navWidth_; }
 
 void MainWindow::Layout() {
     RECT r = ClientRect();
     int w = r.right;
     int h = r.bottom;
     if (w < 200 || h < 200) return;
-    catList_.SetPos(0, TITLE_H + 48, NAV_W, h - TITLE_H - 48 - STATUS_H);
+    int nw = NavWidth();
+    catList_.Compact = nw <= NAV_RAIL + 4;
+    catList_.SetPos(0, TITLE_H + 48, nw, h - TITLE_H - 48 - STATUS_H);
     if (search_) {
-        SetWindowPos(search_, nullptr, NAV_W + PAGE_PAD, TITLE_H + HEADER_H + 12,
-                     std::max(120, w - NAV_W - 220), 32, SWP_NOZORDER);
+        SetWindowPos(search_, nullptr, nw + PAGE_PAD, TITLE_H + HEADER_H + 12,
+                     std::max(120, w - nw - 220), 32, SWP_NOZORDER);
     }
-    btnRefresh_.SetPos(std::max(NAV_W + PAGE_PAD, w - 124),
+    btnRefresh_.SetPos(std::max(nw + PAGE_PAD, w - 124),
                        TITLE_H + HEADER_H + 12, 88, 32);
-    grid_.SetPos(NAV_W, TITLE_H + HEADER_H + TOOLBAR_H, w - NAV_W,
+    grid_.SetPos(nw, TITLE_H + HEADER_H + TOOLBAR_H, w - nw,
                  h - TITLE_H - HEADER_H - TOOLBAR_H - STATUS_H);
     Invalidate();
 }
@@ -213,20 +294,27 @@ void MainWindow::OnPaint(wbui::Painter& p) {
     p.Line(w - 32, 19, w - 20, 29, g_colorText);                   // close
     p.Line(w - 20, 19, w - 32, 29, g_colorText);
 
-    // NavigationView header: hamburger + label.
-    RECT navHead = { 0, TITLE_H, NAV_W, TITLE_H + 48 };
+    // NavigationView header: hamburger (click to collapse/expand) + label.
+    int nw = NavWidth();
+    RECT navHead = { 0, TITLE_H, nw, TITLE_H + 48 };
     p.Fill(navHead, g_colorPanel);
-    p.Line(20, TITLE_H + 19, 36, TITLE_H + 19, g_colorMuted);
-    p.Line(20, TITLE_H + 24, 36, TITLE_H + 24, g_colorMuted);
-    p.Line(20, TITLE_H + 29, 36, TITLE_H + 29, g_colorMuted);
-    RECT navLabel = { 48, TITLE_H + 8, NAV_W - 12, TITLE_H + 40 };
-    p.Text(navLabel, L"分类", g_fontUI, g_colorText,
-           DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    int hx = navCollapsed_ ? 20 : 20;
+    if (navHover_ && !navCollapsed_) {
+        p.Fill(RECT{ 12, TITLE_H + 6, 44, TITLE_H + 42 }, g_colorHover);
+    }
+    p.Line(hx, TITLE_H + 19, hx + 16, TITLE_H + 19, g_colorText);
+    p.Line(hx, TITLE_H + 24, hx + 16, TITLE_H + 24, g_colorText);
+    p.Line(hx, TITLE_H + 29, hx + 16, TITLE_H + 29, g_colorText);
+    if (!navCollapsed_) {
+        RECT navLabel = { 52, TITLE_H + 8, nw - 12, TITLE_H + 40 };
+        p.Text(navLabel, L"分类", g_fontUI, g_colorText,
+               DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    }
 
-    p.Line(NAV_W - 1, TITLE_H, NAV_W - 1, h - STATUS_H, g_colorBorder);
+    p.Line(nw - 1, TITLE_H, nw - 1, h - STATUS_H, g_colorBorder);
 
     // Page header: title + subtitle.
-    RECT pageTitle = { NAV_W + PAGE_PAD, TITLE_H + 24,
+    RECT pageTitle = { nw + PAGE_PAD, TITLE_H + 24,
                        w - PAGE_PAD, TITLE_H + 60 };
     std::wstring heading = globalSearch_ ? L"搜索结果" : L"工具箱";
     p.Text(pageTitle, heading.c_str(), g_fontTitle, g_colorText,
@@ -239,13 +327,13 @@ void MainWindow::OnPaint(wbui::Painter& p) {
                    std::to_wstring(categories_.size()) + L" 个分类  ·  " +
                    std::to_wstring(statusToolCount_) + L" 个工具";
     }
-    RECT pageSub = { NAV_W + PAGE_PAD, TITLE_H + 60, w - PAGE_PAD, TITLE_H + 80 };
+    RECT pageSub = { nw + PAGE_PAD, TITLE_H + 60, w - PAGE_PAD, TITLE_H + 80 };
     p.Text(pageSub, subtitle.c_str(), g_fontSmall, g_colorMuted,
            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 
     // InfoBar instead of a bare hint when nothing is found.
     if (grid_.Items.empty()) {
-        RECT info = { NAV_W + PAGE_PAD, TITLE_H + HEADER_H + TOOLBAR_H + 20,
+        RECT info = { nw + PAGE_PAD, TITLE_H + HEADER_H + TOOLBAR_H + 20,
                       w - PAGE_PAD - 20, TITLE_H + HEADER_H + TOOLBAR_H + 96 };
         p.Rounded(info, 4, g_colorControl, g_colorBorder);
         RECT dot = { info.left + 16, info.top + 18, info.left + 32, info.top + 34 };
@@ -295,10 +383,7 @@ void MainWindow::OnCommand(WORD id, WORD code, HWND) {
         } else if (id == ID_REVEAL) {
             OpenFolder(ParentDir(tool->path));
         } else {
-            std::wstring detail = L"名称：" + tool->name + L"\n路径：" + tool->path;
-            if (!tool->args.empty()) detail += L"\n参数：" + tool->args;
-            if (!tool->desc.empty()) detail += L"\n说明：" + tool->desc;
-            MessageBoxW(hwnd_, detail.c_str(), L"工具详情", MB_ICONINFORMATION | MB_OK);
+            ShowInfoTip(grid_.Selected, lastHoverX_, lastHoverY_);
         }
     }
 }
@@ -315,6 +400,10 @@ void MainWindow::OnKeyDown(UINT vk) {
 
 void MainWindow::OnLButtonDown(int x, int y) {
     int w = ClientRect().right;
+    if (x >= 12 && x <= 44 && y >= TITLE_H + 6 && y <= TITLE_H + 42) {
+        ToggleNav();
+        return;
+    }
     if (y >= 0 && y < TITLE_H) {
         if (x >= w - 46) { SendMessageW(hwnd_, WM_CLOSE, 0, 0); return; }
         if (x >= w - 92) {
@@ -329,6 +418,11 @@ void MainWindow::OnLButtonDown(int x, int y) {
 
 void MainWindow::OnMouseMove(int x, int y) {
     int w = ClientRect().right;
+    bool overNav = x >= 12 && x <= 44 && y >= TITLE_H + 6 && y <= TITLE_H + 42;
+    if (overNav != navHover_) {
+        navHover_ = overNav;
+        Invalidate();
+    }
     int button = 0;
     if (y >= 0 && y < TITLE_H) {
         if (x >= w - 46) button = 4;
@@ -345,6 +439,10 @@ void MainWindow::OnMouseMove(int x, int y) {
 }
 
 void MainWindow::OnMouseLeave() {
+    if (navHover_) {
+        navHover_ = false;
+        Invalidate();
+    }
     if (hoverButton_ != 0) {
         hoverButton_ = 0;
         captionFill_.AnimateTo(0, 83);
@@ -366,6 +464,41 @@ void MainWindow::SyncThemeButton() {
     hoverButton_ = 0;
     captionFill_.Set(0);
     Invalidate();
+}
+
+void MainWindow::ToggleNav() {
+    navCollapsed_ = !navCollapsed_;
+    navTarget_ = navCollapsed_ ? NAV_RAIL : NAV_W;
+    navAnim_.Set(navWidth_);
+    navAnim_.AnimateTo(navTarget_, 200);
+    if (hwnd_) SetTimer(hwnd_, 2, 16, nullptr);
+    Invalidate();
+}
+
+void MainWindow::ShowInfoTip(int gridIndex, int screenX, int screenY) {
+    if (!tip_) return;
+    if (gridIndex < 0 || gridIndex >= static_cast<int>(grid_.Items.size())) {
+        HideInfoTip();
+        return;
+    }
+    tipIndex_ = gridIndex;
+    static_cast<InfoTip*>(tip_)->Item = &grid_.Items[gridIndex];
+
+    // Place next to the cursor in screen coords, flipping near edges.
+    RECT wa = {};
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0);
+    int x = screenX + 18;
+    int y = screenY + 18;
+    if (x + InfoTip::W > wa.right - 8) x = screenX - InfoTip::W - 18;
+    if (y + InfoTip::H > wa.bottom - 8) y = screenY - InfoTip::H - 18;
+    if (x < wa.left + 8) x = wa.left + 8;
+    if (y < wa.top + 8) y = wa.top + 8;
+    static_cast<InfoTip*>(tip_)->Show(hwnd_, x, y);
+}
+
+void MainWindow::HideInfoTip() {
+    if (tip_) static_cast<InfoTip*>(tip_)->Hide();
+    tipIndex_ = -1;
 }
 
 void MainWindow::ToggleFavorite(int gridIndex) {
@@ -392,6 +525,13 @@ void MainWindow::ToggleFavorite(int gridIndex) {
 }
 
 void MainWindow::OnTimer(UINT_PTR id) {
+    if (id == 2) {
+        navAnim_.Tick();
+        navWidth_ = navAnim_.Value();
+        Layout();
+        if (!navAnim_.Active()) KillTimer(hwnd_, 2);
+        return;
+    }
     if (id != 1 || !captionFill_.Tick()) return;
     if (captionFill_.Active()) Invalidate();
     else KillTimer(hwnd_, 1);
@@ -488,6 +628,7 @@ void MainWindow::ApplyFilter() {
             gridItem.icon = tools[i].icon;
             gridItem.iconIndex = tools[i].iconIndex;
             gridItem.category = globalSearch_ ? tools[i].category : std::wstring();
+            gridItem.publisher = tools[i].publisher;
             gridItem.badge = ToolTypeBadge(tools[i].path);
             gridItem.favorite = IsFavorite(favorites_, tools[i].path);
             items.push_back(gridItem);

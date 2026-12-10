@@ -184,6 +184,7 @@ bool ScanTools(const std::wstring& root, std::vector<CategoryItem>& out) {
                     }
                     else if (j == 4) item.iconIndex = std::atoi(
                         wbui::WideToUtf8(Trim(fields[j])).c_str());
+                    else if (j == 5) item.publisher = Trim(fields[j]);
                 }
                 overrides[wbui::LowerCopy(keys[i])] = item;
             }
