@@ -171,7 +171,17 @@ bool ScanTools(const std::wstring& root, std::vector<CategoryItem>& out) {
                     if (j == 0) item.name = Trim(fields[j]);
                     else if (j == 1) item.desc = Trim(fields[j]);
                     else if (j == 2) item.args = Trim(fields[j]);
-                    else if (j == 3) item.icon = Trim(fields[j]);
+                    else if (j == 3) {
+                        std::wstring iconValue = Trim(fields[j]);
+                        // Relative icon paths resolve against the tool folder;
+                        // absolute paths (drive letter or UNC) are kept as-is.
+                        if (!iconValue.empty() &&
+                            !(iconValue.size() > 1 && iconValue[1] == L':') &&
+                            iconValue.compare(0, 2, L"\\\\") != 0) {
+                            iconValue = wbui::JoinPath(dir, iconValue);
+                        }
+                        item.icon = iconValue;
+                    }
                     else if (j == 4) item.iconIndex = std::atoi(
                         wbui::WideToUtf8(Trim(fields[j])).c_str());
                 }

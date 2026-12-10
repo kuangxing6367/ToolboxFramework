@@ -19,20 +19,20 @@ HBRUSH  g_brushHover   = nullptr;
 HBRUSH  g_brushSelected= nullptr;
 
 // Dark theme palette, composited onto the solid base colour.
-COLORREF g_colorBg         = RGB(32, 32, 32);   // #202020
-COLORREF g_colorPanel      = RGB(32, 32, 32);
+COLORREF g_colorBg         = RGB(32, 32, 32);   // solid base #202020
+COLORREF g_colorPanel      = RGB(32, 32, 32);   // navigation pane: same as base
 COLORREF g_colorTitle      = RGB(32, 32, 32);
-COLORREF g_colorBorder     = RGB(48, 48, 48);   // #303030
-COLORREF g_colorText       = RGB(255, 255, 255);
-COLORREF g_colorMuted      = RGB(204, 204, 204); // 77.3%
+COLORREF g_colorBorder     = RGB(48, 48, 48);   // stroke ~ rgba(255,255,255,.071) on base
+COLORREF g_colorText       = RGB(255, 255, 255); // text primary 100%
+COLORREF g_colorMuted      = RGB(204, 204, 204); // text secondary 77.3%
 COLORREF g_colorAccent     = RGB(76, 194, 255);  // #4CC2FF
 COLORREF g_colorAccentDark = RGB(48, 148, 205);
-COLORREF g_colorHover      = RGB(50, 50, 50);    // #323232
-COLORREF g_colorCard       = RGB(43, 43, 43);    // #2B2B2B
-COLORREF g_colorCardStroke = RGB(48, 48, 48);
-COLORREF g_colorControl    = RGB(45, 45, 45);    // #2D2D2D
-COLORREF g_colorSubtle     = RGB(39, 39, 39);    // #272727
-COLORREF g_colorInput      = RGB(30, 30, 30);    // #1E1E1E
+COLORREF g_colorHover      = RGB(50, 50, 50);    // subtle fill on hover
+COLORREF g_colorCard       = RGB(38, 38, 38);    // card fill rgba(255,255,255,.051) on base
+COLORREF g_colorCardStroke = RGB(39, 39, 39);    // card stroke rgba(0,0,0,.098) on base
+COLORREF g_colorControl    = RGB(47, 47, 47);    // control fill rgba(255,255,255,.059) on base
+COLORREF g_colorSubtle     = RGB(43, 43, 43);    // subtle fill secondary
+COLORREF g_colorInput      = RGB(30, 30, 30);    // input active rgba(30,30,30,.702)
 COLORREF g_colorCritical   = RGB(196, 43, 28);   // #C42B1C
 COLORREF g_colorOnAccent   = RGB(0, 0, 0);
 
@@ -50,10 +50,10 @@ void SetTheme(bool dark) {
         g_colorAccent     = RGB(76, 194, 255);
         g_colorAccentDark = RGB(48, 148, 205);
         g_colorHover      = RGB(50, 50, 50);
-        g_colorCard       = RGB(43, 43, 43);
-        g_colorCardStroke = RGB(48, 48, 48);
-        g_colorControl    = RGB(45, 45, 45);
-        g_colorSubtle     = RGB(39, 39, 39);
+        g_colorCard       = RGB(38, 38, 38);
+        g_colorCardStroke = RGB(39, 39, 39);
+        g_colorControl    = RGB(47, 47, 47);
+        g_colorSubtle     = RGB(43, 43, 43);
         g_colorInput      = RGB(30, 30, 30);
         g_colorCritical   = RGB(196, 43, 28);
         g_colorOnAccent   = RGB(0, 0, 0);
